@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DRIFTWARD — Chart the Quiet Dark</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="titlebar">
+    <div id="gametitle">DRIFTWARD</div>
+    <div id="gamesub">Chart the Quiet Dark — survey the drift, chart 3 Wonders, come home.</div>
+    <div id="objective">WONDERS CHARTED <span id="wonders">0 / 3</span></div>
+  </header>
+  <div id="stage">
+    <div id="canvaswrap">
+      <canvas id="game" width="920" height="600"></canvas>
+      <div id="card" class="hidden">
+        <div id="cardkind">DISCOVERY</div>
+        <div id="cardname">—</div>
+        <div id="cardtext">—</div>
+        <div id="cardeffect">—</div>
+        <div id="cardhint">Press ENTER or click to log it and fly on</div>
+      </div>
+      <div id="banner" class="hidden"></div>
+    </div>
+    <aside id="panel">
+      <div id="resources">
+        <div class="res"><span class="reslabel">FUEL</span><span class="resval" id="fuel">100</span><div class="bar"><div id="fuelbar"></div></div></div>
+        <div class="res"><span class="reslabel">HULL</span><span class="resval" id="hull">100</span><div class="bar"><div id="hullbar"></div></div></div>
+        <div class="resrow">
+          <div class="res"><span class="reslabel">SAMPLES</span><span class="resval" id="samples">0</span></div>
+          <div class="res"><span class="reslabel">SOL</span><span class="resval" id="sol">1</span></div>
+        </div>
+      </div>
+      <div id="targetbox">
+        <div class="panelhead">NEAREST SITE</div>
+        <div id="targetname">—</div>
+        <div id="targetinfo">Fly toward a glowing site. Hold E or the mouse to scan it.</div>
+      </div>
+      <div class="panelhead">SECTOR MAP</div>
+      <canvas id="minimap" width="300" height="180"></canvas>
+      <div class="panelhead">DISCOVERY LOG</div>
+      <ul id="log"></ul>
+      <div id="help">WASD / arrows thrust · SPACE brake · hold E or mouse: scan<br>M star map · F dock at a station · R restart</div>
+    </aside>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
