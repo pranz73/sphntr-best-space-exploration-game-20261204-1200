@@ -1,94 +1,78 @@
-// world.js — builds the seeded star field, sites, routes and hazards of the Quiet Dark.
+// world.js — deterministic world: 4 sectors, 18 named sites, routes, hazard zones, stars.
+export const WORLD = { w: 2600, h: 1700 };
 
-export function makeRng(seed) {
+export const SECTORS = [
+  { name: 'Inner Drift', x: 0, y: 850, w: 1300, h: 850, tint: 'rgba(40,90,160,0.10)' },
+  { name: 'The Deep Quiet', x: 0, y: 0, w: 1300, h: 850, tint: 'rgba(90,40,160,0.12)' },
+  { name: 'Crystal Reach', x: 1300, y: 0, w: 1300, h: 850, tint: 'rgba(30,160,140,0.10)' },
+  { name: 'Ember Veil', x: 1300, y: 850, w: 1300, h: 850, tint: 'rgba(200,90,30,0.11)' },
+];
+
+// type: planet style key / station / wreck / wonder / small
+export const SITES = [
+  { id: 'meridian', name: 'Port Meridian', kind: 'station', sector: 'Inner Drift', x: 320, y: 1320, r: 46, desc: 'Home dock of the SS Driftward. Trade, repair and upgrade here.', samples: 0 },
+  { id: 'vesperine', name: 'Vesperine', kind: 'ringed', sector: 'Inner Drift', x: 680, y: 1020, r: 62, desc: 'A violet world wrapped in bright rings of ice. Ring dust makes rich samples.', samples: 5 },
+  { id: 'halcyon', name: 'Halcyon', kind: 'gas', sector: 'Inner Drift', x: 1050, y: 1380, r: 70, desc: 'A banded gas giant; its slow storms hum against the hull.', samples: 4 },
+  { id: 'shards', name: 'The Shards', kind: 'asteroid', sector: 'Inner Drift', x: 520, y: 920, r: 40, desc: 'An asteroid field glittering with sample-rich ore.', samples: 8 },
+  { id: 'corvidae', name: 'Wreck of the Corvidae', kind: 'wreck', sector: 'The Deep Quiet', x: 620, y: 420, r: 42, desc: 'A broken survey ship. Its charts mark a safe lane through the radiation.', samples: 3, relic: 'Corvidae Star Chart', lane: 'deep' },
+  { id: 'frostmere', name: 'Frostmere', kind: 'ice', sector: 'The Deep Quiet', x: 1050, y: 320, r: 56, desc: 'A cratered ice world, silent under a pale sun.', samples: 4 },
+  { id: 'beacon', name: 'Beacon Nine', kind: 'beacon', sector: 'The Deep Quiet', x: 880, y: 620, r: 30, desc: 'A derelict beacon still blinking its old survey code.', samples: 2 },
+  { id: 'choir', name: 'The Choir Anomaly', kind: 'wonder-choir', sector: 'The Deep Quiet', x: 350, y: 200, r: 66, desc: 'A singing rift of light. Every instrument aboard hears a different note.', samples: 6, wonder: true, relic: 'Choir Tuning Fork' },
+  { id: 'pale', name: 'Pale Garden', kind: 'crystal', sector: 'Crystal Reach', x: 1500, y: 620, r: 56, desc: 'Pale green crystal plains that chime when the wind of space passes.', samples: 5 },
+  { id: 'verdance', name: 'Verdance', kind: 'forest', sector: 'Crystal Reach', x: 1850, y: 380, r: 58, desc: 'A dark forest world; its canopy hides warm, wet valleys.', samples: 5 },
+  { id: 'tessell', name: 'Tessell', kind: 'ocean', sector: 'Crystal Reach', x: 1650, y: 780, r: 58, desc: 'A blue ocean world tiled with bright island chains.', samples: 5 },
+  { id: 'anselm', name: 'Wreck of the Anselm', kind: 'wreck', sector: 'Crystal Reach', x: 2100, y: 520, r: 42, desc: 'A lost freighter. Its nav core still holds a safe lane through the ion storm.', samples: 3, relic: 'Anselm Nav Core', lane: 'ember' },
+  { id: 'leviathan', name: 'The Glass Leviathan', kind: 'wonder-leviathan', sector: 'Crystal Reach', x: 2350, y: 250, r: 70, desc: 'A vast translucent creature of glass and light, drifting asleep.', samples: 6, wonder: true, relic: 'Leviathan Glass Scale' },
+  { id: 'sirocco', name: 'Sirocco', kind: 'desert', sector: 'Ember Veil', x: 1600, y: 1180, r: 56, desc: 'A sand world of endless dunes and buried stone cities.', samples: 4 },
+  { id: 'cinderfall', name: 'Cinderfall', kind: 'lava', sector: 'Ember Veil', x: 2000, y: 980, r: 60, desc: 'A cracked lava world; rivers of fire light its night side.', samples: 5 },
+  { id: 'kestrel', name: 'Kestrel Dock', kind: 'station', sector: 'Ember Veil', x: 2280, y: 1280, r: 46, desc: 'A far dock in the Ember Veil. Same honest prices as home.', samples: 0 },
+  { id: 'ilya', name: 'Comet Ilya', kind: 'comet', sector: 'Ember Veil', x: 1900, y: 1450, r: 30, desc: 'A slow comet trailing bright ice. Scan it close for a big haul.', samples: 10, moving: true },
+  { id: 'crown', name: 'The Ember Crown', kind: 'wonder-crown', sector: 'Ember Veil', x: 2420, y: 900, r: 66, desc: 'A ring of burning stones turning above a dead star, like a crown of embers.', samples: 6, wonder: true, relic: 'Ember Crown Shard' },
+];
+
+export const ROUTES = [
+  ['meridian', 'shards'], ['meridian', 'vesperine'], ['vesperine', 'halcyon'], ['shards', 'beacon'],
+  ['vesperine', 'beacon'], ['beacon', 'corvidae'], ['corvidae', 'choir'], ['beacon', 'frostmere'],
+  ['frostmere', 'pale'], ['halcyon', 'tessell'], ['pale', 'tessell'], ['pale', 'verdance'],
+  ['verdance', 'anselm'], ['anselm', 'leviathan'], ['tessell', 'sirocco'], ['sirocco', 'cinderfall'],
+  ['cinderfall', 'kestrel'], ['cinderfall', 'crown'], ['kestrel', 'ilya'], ['sirocco', 'ilya'],
+  ['anselm', 'cinderfall'], ['verdance', 'leviathan'],
+];
+
+export const HAZARDS = [
+  { id: 'deep', name: 'Radiation belt', x: 350, y: 200, r: 330, kind: 'radiation', color: 'rgba(180,80,255,0.13)' },
+  { id: 'ember', name: 'Ion storm', x: 2000, y: 980, r: 310, kind: 'ion', color: 'rgba(255,140,40,0.13)' },
+];
+
+// Seeded RNG (mulberry32) so stars and details are identical on every load.
+export function rng(seed) {
   let a = seed >>> 0;
-  return function next() {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-export const WORLD_W = 4200;
-export const WORLD_H = 3000;
-
-const SITE_DEFS = [
-  { id: "home", name: "Port Meridian", kind: "station", x: 600, y: 1500, r: 46, color: "#9fd8ff",
-    desc: "Your home dock. Refuel, repair and sell samples here.",
-    finding: "Meridian traffic control logs your departure and wishes you a quiet drift.",
-    effect: "dock" },
-  { id: "vesperine", name: "Vesperine", kind: "ringed", x: 1350, y: 1150, r: 78, color: "#e8b4f0",
-    desc: "A violet world wearing a bright ring of ice.",
-    finding: "Ring ice carries frozen spores. The samples hum faintly in the hold.",
-    effect: "samples", amount: 3 },
-  { id: "tessell", name: "Tessell", kind: "ocean", x: 1200, y: 2050, r: 62, color: "#4db8e8",
-    desc: "A blue ocean world under slow white weather.",
-    finding: "Warm currents circle the equator. Something large moves below the swell.",
-    effect: "samples", amount: 2 },
-  { id: "cinder", name: "Cinderfall", kind: "lava", x: 2050, y: 800, r: 58, color: "#ff7a45",
-    desc: "A cracked lava world, bright along every fault.",
-    finding: "The crust sings as it cools. Heat shielding data is worth a fortune.",
-    effect: "shield" },
-  { id: "pale", name: "Pale Garden", kind: "crystal", x: 2150, y: 1700, r: 52, color: "#b8f5d8",
-    desc: "Crystal spires grow here in slow, perfect rows.",
-    finding: "Each spire rings at a different pitch. Together they play a scale.",
-    effect: "samples", amount: 4 },
-  { id: "wreck", name: "Wreck of the Anselm", kind: "wreck", x: 2750, y: 1200, r: 44, color: "#c9c9c9",
-    desc: "A survey ship that never came home. Her beacon still blinks.",
-    finding: "The Anselm's charts mark a safe lane through the ion belt.",
-    effect: "shortcut" },
-  { id: "kestrel", name: "Kestrel Dock", kind: "station", x: 2900, y: 2150, r: 46, color: "#ffd479",
-    desc: "A far dock for deep-drift pilots. Fuel is dear, company is good.",
-    finding: "Kestrel's keeper trades news of a singing anomaly further out.",
-    effect: "dock" },
-  { id: "halcyon", name: "Halcyon", kind: "gas", x: 3300, y: 900, r: 92, color: "#f5c97a",
-    desc: "A banded gas giant with a storm older than the charts.",
-    finding: "The great storm turns against the wind. Your instruments go quiet, then sing.",
-    effect: "wonder", amount: 3 },
-  { id: "frost", name: "Frostmere", kind: "ice", x: 3450, y: 1900, r: 64, color: "#cfeaff",
-    desc: "An ice world where auroras braid the whole sky.",
-    finding: "Under the ice, a black ocean knocks twice against the hull of the world.",
-    effect: "wonder", amount: 3 },
-  { id: "choir", name: "The Choir Anomaly", kind: "anomaly", x: 3800, y: 1450, r: 56, color: "#ff9ff3",
-    desc: "It pulses in chords. Scans come back… harmonised.",
-    finding: "For nine seconds every clock aboard agrees on a time that is not now.",
-    effect: "wonder", amount: 5 },
-];
-
-const ROUTE_PAIRS = [
-  ["home", "vesperine"], ["home", "tessell"], ["vesperine", "cinder"], ["vesperine", "pale"],
-  ["tessell", "pale"], ["cinder", "wreck"], ["pale", "wreck"], ["pale", "kestrel"],
-  ["wreck", "halcyon"], ["wreck", "choir"], ["kestrel", "frost"], ["frost", "choir"],
-  ["halcyon", "choir"],
-];
-
-export function makeWorld() {
-  const rng = makeRng(20261204);
-  const stars = [];
-  for (let i = 0; i < 1700; i++) {
-    stars.push({ x: rng() * WORLD_W, y: rng() * WORLD_H, r: 0.7 + rng() * 2.0, tw: rng() * 6.28 });
-  }
-  const rocks = [];
-  for (let i = 0; i < 130; i++) {
-    rocks.push({ x: 150 + rng() * (WORLD_W - 300), y: 150 + rng() * (WORLD_H - 300), r: 4 + rng() * 13, a: rng() * 6.28 });
-  }
-  const sites = SITE_DEFS.map((d) => ({ ...d, scanned: false }));
+export function createWorld() {
+  const rand = rng(20261204);
+  const starsFar = [], starsNear = [];
+  for (let i = 0; i < 420; i++) starsFar.push({ x: rand() * WORLD.w, y: rand() * WORLD.h, r: 0.6 + rand() * 1.3, tw: rand() * 6.28 });
+  for (let i = 0; i < 200; i++) starsNear.push({ x: rand() * WORLD.w, y: rand() * WORLD.h, r: 1.2 + rand() * 2.0, tw: rand() * 6.28 });
+  const sites = SITES.map((s) => ({ ...s, charted: false, seed: Math.floor(rand() * 1e9) }));
   const byId = {};
   for (const s of sites) byId[s.id] = s;
-  const routes = ROUTE_PAIRS.map(([a, b]) => ({ a: byId[a], b: byId[b], shortcut: false }));
-  const hazards = [
-    { kind: "radiation", x: 3100, y: 1450, r: 430, label: "RADIATION BELT" },
-    { kind: "ion", x: 2400, y: 1050, r: 300, label: "ION STORM" },
+  const drones = [
+    { x: 900, y: 350, vx: 0, vy: 0, home: 'frostmere' },
+    { x: 1700, y: 500, vx: 0, vy: 0, home: 'verdance' },
+    { x: 2100, y: 1100, vx: 0, vy: 0, home: 'cinderfall' },
+    { x: 450, y: 500, vx: 0, vy: 0, home: 'corvidae' },
   ];
-  return { stars, rocks, sites, byId, routes, hazards };
+  return { sites, byId, starsFar, starsNear, drones, cometAngle: 0 };
 }
 
-export function sectorName(x, y) {
-  const d = Math.hypot(x - 600, y - 1500);
-  if (d < 950) return "Inner Drift";
-  if (d < 1900) return "Crystal Reach";
-  if (d < 2650) return "Ion Belt";
-  return "The Deep Quiet";
+export function sectorAt(x, y) {
+  for (const s of SECTORS) if (x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) return s.name;
+  return 'Inner Drift';
 }

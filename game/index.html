@@ -2,49 +2,92 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>DRIFTWARD — Chart the Quiet Dark</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DRIFTWARD: Chart the Quiet Dark — 18 sites, 4 sectors, 3 Wonders</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app">
-  <header id="titlebar">
-    <div id="gametitle">DRIFTWARD</div>
-    <div id="gamesub">Chart the Quiet Dark — survey the drift, chart 3 Wonders, come home.</div>
-    <div id="objective">WONDERS CHARTED <span id="wonders">0 / 3</span></div>
-  </header>
-  <div id="stage">
-    <div id="canvaswrap">
-      <canvas id="game" width="920" height="600"></canvas>
-      <div id="card" class="hidden">
-        <div id="cardkind">DISCOVERY</div>
-        <div id="cardname">—</div>
-        <div id="cardtext">—</div>
-        <div id="cardeffect">—</div>
-        <div id="cardhint">Press ENTER or click to log it and fly on</div>
-      </div>
-      <div id="banner" class="hidden"></div>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <header id="topbar">
+    <div class="brand">DRIFTWARD <span>Chart the Quiet Dark</span></div>
+    <div class="bars">
+      <div class="bar"><label>FUEL</label><div class="track"><div id="fuel-fill" class="fill fuel"></div></div><b id="fuel-num">100</b></div>
+      <div class="bar"><label>HULL</label><div class="track"><div id="hull-fill" class="fill hull"></div></div><b id="hull-num">100</b></div>
+      <div class="bar"><label>SHIELD</label><div class="track"><div id="shield-fill" class="fill shield"></div></div><b id="shield-num">50</b></div>
     </div>
-    <aside id="panel">
-      <div id="resources">
-        <div class="res"><span class="reslabel">FUEL</span><span class="resval" id="fuel">100</span><div class="bar"><div id="fuelbar"></div></div></div>
-        <div class="res"><span class="reslabel">HULL</span><span class="resval" id="hull">100</span><div class="bar"><div id="hullbar"></div></div></div>
-        <div class="resrow">
-          <div class="res"><span class="reslabel">SAMPLES</span><span class="resval" id="samples">0</span></div>
-          <div class="res"><span class="reslabel">SOL</span><span class="resval" id="sol">1</span></div>
-        </div>
-      </div>
-      <div id="targetbox">
-        <div class="panelhead">NEAREST SITE</div>
-        <div id="targetname">—</div>
-        <div id="targetinfo">Fly toward a glowing site. Hold E or the mouse to scan it.</div>
-      </div>
-      <div class="panelhead">SECTOR MAP</div>
-      <canvas id="minimap" width="300" height="180"></canvas>
-      <div class="panelhead">DISCOVERY LOG</div>
-      <ul id="log"></ul>
-      <div id="help">WASD / arrows thrust · SPACE brake · hold E or mouse: scan<br>M star map · F dock at a station · R restart</div>
-    </aside>
-  </div>
+    <div class="stats">
+      <span>SAMPLES <b id="samples">0</b></span>
+      <span>CREDITS <b id="credits">40</b></span>
+      <span>SOL <b id="sol">1</b></span>
+      <span class="wonder">WONDERS <b id="wonders">0/3</b></span>
+      <span>RELICS <b id="relics">0</b></span>
+    </div>
+    <div class="pips" id="pips"></div>
+  </header>
+
+  <section id="nearest" class="panel">
+    <h3>NEAREST SITE</h3>
+    <div id="nearest-name">Port Meridian</div>
+    <p id="nearest-desc">Home dock of the SS Driftward.</p>
+    <div id="nearest-meta">0 m · Dock</div>
+    <div id="nearest-action">Press E to dock</div>
+    <div class="scanwrap"><div id="scan-fill"></div></div>
+  </section>
+
+  <section id="logpanel" class="panel">
+    <h3>DISCOVERY LOG</h3>
+    <ul id="log"></ul>
+    <h3 class="relic-h">RELICS</h3>
+    <div id="relic-list">None yet — scan a wreck or Wonder.</div>
+  </section>
+
+  <section id="contracts"></section>
+
+  <canvas id="minimap" width="196" height="128"></canvas>
+
+  <footer id="controls">WASD / Arrows thrust · Mouse aim + hold thrust · SPACE brake · Hold E scan · E dock · M star map · Goal: chart 3 Wonders, then dock at Port Meridian</footer>
+
+  <section id="dock" class="overlay hidden">
+    <h2 id="dock-title">PORT MERIDIAN — DOCK</h2>
+    <div class="dock-credits">Credits <b id="dock-credits">40</b> · Samples <b id="dock-samples">0</b></div>
+    <div class="dock-grid">
+      <button data-act="sell">Sell samples<br><small id="sell-info">+8 cr each</small></button>
+      <button data-act="fuel">Buy fuel +40<br><small>12 cr</small></button>
+      <button data-act="hull">Repair hull +30<br><small>16 cr</small></button>
+      <button data-act="shield">Charge shield<br><small>8 cr</small></button>
+    </div>
+    <h3>UPGRADES — 4 tracks × 3 tiers</h3>
+    <div id="upgrade-list"></div>
+    <div id="dock-msg"></div>
+    <button id="dock-close" class="wide">Undock (E / Esc)</button>
+  </section>
+
+  <section id="discovery" class="overlay hidden">
+    <div class="disc-tag">DISCOVERY</div>
+    <h2 id="disc-title">Vesperine</h2>
+    <p id="disc-text"></p>
+    <div id="disc-result"></div>
+    <button id="disc-close" class="wide">Continue (Enter)</button>
+  </section>
+
+  <section id="start" class="overlay">
+    <h1>DRIFTWARD</h1>
+    <div class="sub">Chart the Quiet Dark — 18 sites · 4 sectors · 3 Wonders</div>
+    <p>Fly the survey ship <b>SS Driftward</b> out of Port Meridian. Scan planets, wrecks and anomalies across Inner Drift, Crystal Reach, Ember Veil and The Deep Quiet. Chart all <b>3 Wonders</b>, then come home and dock to win. Watch your fuel, hull and shield — radiation, ion storms and rogue drones bite.</p>
+    <p class="ctl">WASD / Arrows — thrust · Mouse — aim, hold to thrust · SPACE — brake<br>Hold E — scan · E at a dock — trade &amp; upgrade · M — star map</p>
+    <button id="start-btn" class="wide">Begin the survey</button>
+  </section>
+
+  <section id="end" class="overlay hidden">
+    <h2 id="end-title">SURVEY COMPLETE</h2>
+    <p id="end-text"></p>
+    <div id="end-stats"></div>
+    <button id="again-btn" class="wide">Fly again</button>
+  </section>
+
+  <pre id="test-results" class="hidden"></pre>
 </div>
 <script type="module" src="src/main.js"></script>
 </body>

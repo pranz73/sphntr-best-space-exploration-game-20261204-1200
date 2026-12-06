@@ -1,53 +1,25 @@
-// audio.js — small WebAudio bleeps: thrust hum, scan ping, discovery chime, alarm.
-
+// audio.js — tiny WebAudio bleeps, no external files.
 let ctx = null;
-let thrustOsc = null;
-let thrustGain = null;
-
-function ensure() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-  }
-  if (ctx.state === "suspended") ctx.resume();
+function ac() {
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+  if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
-
-function tone(freq, dur, type, vol, when = 0, slideTo = null) {
-  const c = ensure();
-  if (!c) return;
-  const o = c.createOscillator();
-  const g = c.createGain();
+function tone(freq, dur, type = 'sine', vol = 0.12, when = 0) {
+  const c = ac(); if (!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq;
   const t = c.currentTime + when;
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g).connect(c.destination);
-  o.start(t);
-  o.stop(t + dur + 0.05);
+  o.start(t); o.stop(t + dur + 0.02);
 }
-
-export function playPing() { tone(880, 0.22, "sine", 0.10, 0, 1320); }
-export function playChime() { tone(660, 0.25, "sine", 0.12); tone(990, 0.3, "sine", 0.10, 0.1); tone(1320, 0.4, "triangle", 0.08, 0.2); }
-export function playAlarm() { tone(220, 0.18, "square", 0.06); tone(196, 0.22, "square", 0.06, 0.14); }
-
-export function setThrust(on) {
-  const c = ensure();
-  if (!c) return;
-  if (on && !thrustOsc) {
-    thrustOsc = c.createOscillator();
-    thrustGain = c.createGain();
-    thrustOsc.type = "sawtooth";
-    thrustOsc.frequency.value = 55;
-    thrustGain.gain.value = 0.025;
-    thrustOsc.connect(thrustGain).connect(c.destination);
-    thrustOsc.start();
-  } else if (!on && thrustOsc) {
-    thrustOsc.stop();
-    thrustOsc = null;
-    thrustGain = null;
-  }
-}
+export const sfx = {
+  scanDone() { tone(660, 0.12); tone(880, 0.16, 'sine', 0.12, 0.09); },
+  wonder() { tone(523, 0.2); tone(659, 0.2, 'sine', 0.12, 0.12); tone(784, 0.3, 'sine', 0.14, 0.24); tone(1046, 0.4, 'sine', 0.12, 0.38); },
+  dock() { tone(392, 0.14, 'triangle'); tone(523, 0.2, 'triangle', 0.12, 0.1); },
+  buy() { tone(784, 0.1, 'square', 0.06); tone(1174, 0.14, 'square', 0.06, 0.07); },
+  alarm() { tone(196, 0.22, 'sawtooth', 0.09); tone(196, 0.22, 'sawtooth', 0.09, 0.26); },
+  contract() { tone(587, 0.12); tone(880, 0.22, 'sine', 0.12, 0.1); },
+};

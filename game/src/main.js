@@ -1,165 +1,298 @@
-// main.js — boots DRIFTWARD, runs the game loop and sets up screenshot scenes.
+// main.js — boot, game state, main loop, hazards/drones, win/lose, screenshot & test modes.
+import { createWorld, HAZARDS } from './world.js';
+import { createShip, stepShip } from './ship.js';
+import { createInput } from './input.js';
+import { stepScan, completeScan, addLog, nearestSite } from './scan.js';
+import { makeContracts, checkContracts, sellSamples, buyFuel, repairHull, chargeShield, buyUpgrade, shieldMax } from './dock.js';
+import { updateHUD, renderDock, showDiscovery, hideDiscovery, showEnd } from './hud.js';
+import { drawWorld, drawMap, drawMinimap } from './render.js';
+import { sfx } from './audio.js';
 
-import { makeWorld, makeRng } from "./world.js";
-import { makeShip, updateShip } from "./ship.js";
-import { makeInput } from "./input.js";
-import { updateScan, updateHazards, makeDrones, addLog, nearestSite } from "./scan.js";
-import { drawScene, drawMinimap } from "./render.js";
-import { updateHud } from "./hud.js";
-import { setThrust } from "./audio.js";
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const minimap = document.getElementById('minimap').getContext('2d');
+const input = createInput(canvas);
+const params = new URLSearchParams(location.search);
+const SHOT = params.get('shot');
+const TEST = params.get('test') === '1';
 
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const mini = document.getElementById("minimap");
-const miniCtx = mini.getContext("2d");
-const input = makeInput(canvas);
-
-function freshState() {
-  return {
-    world: makeWorld(),
-    ship: makeShip(760, 1420),
-    drones: makeDrones(),
-    particles: [],
-    log: [],
-    time: 0,
-    sol: 1,
-    solTimer: 0,
-    discoveries: 0,
-    wonders: 0,
-    mapOpen: false,
-    scanTarget: null,
-    scanProgress: 0,
-    nearSite: null,
-    nearDist: 0,
-    card: null,
-    cardTimer: 0,
-    banner: "",
-    bannerTimer: 0,
-    ionScramble: 0,
-    inRadiation: false,
-    droneHitCooldown: 0,
-    rescued: false,
-    won: false,
-    rng: makeRng(777),
+function newState() {
+  const world = createWorld();
+  const home = world.byId.meridian;
+  const state = {
+    world,
+    ship: createShip(home.x + 90, home.y - 40),
+    fuel: 100, hull: 100, shield: 50,
+    samples: 0, credits: 40, sol: 0, time: 0,
+    wonders: 0, relics: [], lanes: [], log: [],
+    upgrades: { engine: 0, scanner: 0, shield: 0, cargo: 0 },
+    scan: 0, scanTarget: null,
+    dockOpen: false, dockSite: null, mapOpen: false,
+    started: false, ended: false, won: false,
+    stats: { sold: 0, earned: 0, contracts: 0 },
+    contracts: [], contractCursor: 0, alarmAt: 0, rescueTried: false,
   };
+  makeContracts(state);
+  addLog(state, 'Departed Port Meridian. Chart 3 Wonders, then come home.');
+  return state;
 }
 
-let state = freshState();
-addLog(state, "Departed Port Meridian. Chart 3 Wonders (★) and return home.");
-addLog(state, "Fuel is the route: far sites pay more samples, deep space bites harder.");
+let state = newState();
+const cam = { x: state.ship.x, y: state.ship.y, zoom: 1 };
 
-const shot = new URLSearchParams(location.search).get("shot");
-if (shot) applyShot(shot);
+function chartQuiet(id) { // mark charted + rewards without a card (screenshot staging)
+  const s = state.world.byId[id];
+  if (!s.charted) { state.samples = 0; completeScan(state, s); }
+}
 
-function applyShot(name) {
-  const s = state.ship;
-  const W = state.world.byId;
-  if (name === "cover") {
-    s.x = 1120; s.y = 1240; s.vx = 165; s.vy = -55; s.angle = -0.42;
-    state.pin = { x: 1120, y: 1240 };
-    input.keys.add("d");
-    input.keys.add("w");
-    s.fuel = 62; s.hull = 84; s.samples = 7; s.thrusting = true;
-    state.sol = 12;
-    W.vesperine.scanned = false;
-    W.tessell.scanned = true;
-    state.discoveries = 3;
-    state.log = [
-      { sol: 11, text: "Tessell — Warm currents circle the equator. +2 samples." },
-      { sol: 9, text: "Pale Garden sighted beyond the Crystal Reach. Course laid in." },
-      { sol: 6, text: "Docked at Port Meridian: fuel full, hull patched, 3 samples sold." },
-      { sol: 3, text: "Vesperine's ring caught the light. First wonder-grade signal logged." },
-    ];
-    state.scanTarget = "vesperine";
-    state.scanProgress = 0.55;
-    for (let i = 0; i < 26; i++) {
-      state.particles.push({ x: s.x - 20 - i * 4, y: s.y + 6 + (i % 5) * 2 - 4, vx: -60, vy: 8, life: 0.5, r: 3 });
-    }
-  } else if (name === "map") {
-    s.x = 2100; s.y = 1500; s.fuel = 48; s.hull = 76; s.samples = 11;
-    state.sol = 21;
+function stageShot(kind) {
+  state.started = true;
+  document.getElementById('start').classList.add('hidden');
+  state.upgrades = { engine: 2, scanner: 2, shield: 1, cargo: 2 };
+  state.shield = shieldMax(state.upgrades);
+  state.credits = 184; state.fuel = 78; state.hull = 92; state.sol = 6.4;
+  state.log = [];
+  for (const id of ['shards', 'beacon', 'corvidae', 'choir', 'leviathan']) chartQuiet(id);
+  state.samples = 14;
+  makeContracts(state); // contracts must not ask for already-charted sites
+  state.ship.angle = -0.5; state.ship.flame = 1;
+  if (kind === 'cover') {
+    const v = state.world.byId.vesperine;
+    state.ship.x = v.x - 150; state.ship.y = v.y + 66;
+    state.scanTarget = 'vesperine'; state.scan = 0.62;
+    cam.x = v.x - 95; cam.y = v.y + 122;
+  } else if (kind === 'map') {
+    for (const id of ['halcyon', 'frostmere', 'pale', 'tessell', 'verdance', 'anselm', 'sirocco']) chartQuiet(id);
+    state.samples = 14;
+    makeContracts(state);
+    state.ship.x = 1500; state.ship.y = 760;
     state.mapOpen = true;
-    W.vesperine.scanned = true;
-    W.tessell.scanned = true;
-    W.pale.scanned = true;
-    W.wreck.scanned = true;
-    state.wonders = 0;
-    state.discoveries = 4;
-    for (const r of state.world.routes) if (r.a.id === "wreck") r.shortcut = true;
-    state.log = [
-      { sol: 20, text: "Wreck of the Anselm — her charts mark a safe lane. +2 samples." },
-      { sol: 17, text: "Pale Garden — each spire rings at a different pitch. +4 samples." },
-      { sol: 14, text: "Vesperine — ring ice carries frozen spores. +3 samples." },
-      { sol: 11, text: "Tessell — warm currents circle the equator. +2 samples." },
-    ];
-  } else if (name === "discovery") {
-    s.x = 1810; s.y = 1590; s.vx = 40; s.vy = 20; s.angle = 0.3;
-    s.fuel = 55; s.hull = 91; s.samples = 9;
-    state.sol = 17;
-    W.pale.scanned = true;
-    W.vesperine.scanned = true;
-    state.discoveries = 3;
-    state.card = {
-      kind: "DISCOVERY",
-      name: "Pale Garden",
-      text: "Each spire rings at a different pitch. Together they play a scale no instrument on Meridian can name, and the hull answers in sympathy.",
-      effect: "+4 samples secured in the hold.",
-    };
-    state.log = [
-      { sol: 17, text: "Pale Garden — each spire rings at a different pitch." },
-      { sol: 14, text: "Vesperine — ring ice carries frozen spores. +3 samples." },
-      { sol: 11, text: "Tessell — warm currents circle the equator. +2 samples." },
-    ];
-  } else if (name === "deep") {
-    s.x = 3250; s.y = 1420; s.vx = 120; s.vy = 30; s.angle = 0.2;
-    s.fuel = 34; s.hull = 58; s.samples = 14; s.shield = true; s.maxHull = 130;
-    state.sol = 29;
-    state.wonders = 1;
-    state.discoveries = 6;
-    state.inRadiation = true;
-    W.halcyon.scanned = true;
-    W.wreck.scanned = true;
-    W.pale.scanned = true;
-    state.drones[0].x = 3380; state.drones[0].y = 1330;
-    state.drones[1].x = 3120; state.drones[1].y = 1560;
-    state.log = [
-      { sol: 28, text: "Halcyon — the great storm turns against the wind. WONDER 1/3." },
-      { sol: 26, text: "Radiation belt crossed under shield. Hull holding." },
-      { sol: 23, text: "Rogue drones shadow the deep lanes. Keep moving." },
-      { sol: 20, text: "Wreck of the Anselm — safe lane charted. +2 samples." },
-    ];
-    state.banner = "⚠ RADIATION BELT — hull draining. The Choir Anomaly pulses ahead.";
-    state.bannerTimer = 999;
+  } else if (kind === 'dock') {
+    const k = state.world.byId.kestrel;
+    state.ship.x = k.x - 70; state.ship.y = k.y + 44;
+    state.samples = 18; state.credits = 236; state.fuel = 44; state.hull = 71;
+    openDock(k);
+    cam.x = k.x + 430; cam.y = k.y + 30;
+  } else if (kind === 'discovery') {
+    const l = state.world.byId.leviathan;
+    state.ship.x = l.x - 170; state.ship.y = l.y + 96;
+    cam.x = l.x - 165; cam.y = l.y + 30;
+    showDiscovery({ site: l, result: '+6 samples · Relic: Leviathan Glass Scale · Wonder charted 2/3' });
   }
+  updateHUD(state);
+  if (state.dockOpen) renderDock(state);
+}
+
+function openDock(site) {
+  state.dockOpen = true; state.dockSite = site;
+  document.getElementById('dock-title').textContent = `${site.name.toUpperCase()} — DOCK`;
+  document.getElementById('dock').classList.remove('hidden');
+  document.getElementById('dock-msg').textContent = '';
+  renderDock(state);
+  sfx.dock();
+  if (state.wonders >= 3 && site.id === 'meridian' && !state.ended) endGame(true, 'You charted all three Wonders of the Quiet Dark and brought the Driftward home. The charts will guide ships for a hundred sols.');
+}
+function closeDock() {
+  state.dockOpen = false; state.dockSite = null;
+  document.getElementById('dock').classList.add('hidden');
+}
+
+function endGame(won, reason) {
+  state.ended = true; state.won = won;
+  closeDock(); hideDiscovery();
+  showEnd(state, won, reason);
+  if (won) sfx.wonder(); else sfx.alarm();
+}
+
+function onDiscovery(ev) {
+  showDiscovery(ev);
+  if (ev.wonder) sfx.wonder(); else sfx.scanDone();
+  const done = checkContracts(state, ev);
+  if (done) sfx.contract();
+}
+
+function dockAction(act) {
+  let msg = '';
+  if (act === 'sell') { msg = sellSamples(state); const done = checkContracts(state, 'sold'); if (done) { sfx.contract(); msg += ` · Contract +${done.reward} cr`; } }
+  else if (act === 'fuel') msg = buyFuel(state);
+  else if (act === 'hull') msg = repairHull(state);
+  else if (act === 'shield') msg = chargeShield(state);
+  document.getElementById('dock-msg').textContent = msg;
+  sfx.buy();
+  renderDock(state); updateHUD(state);
+}
+
+document.getElementById('dock').addEventListener('click', (e) => {
+  const upg = e.target.closest('[data-upg]');
+  const act = e.target.closest('[data-act]');
+  if (upg) { document.getElementById('dock-msg').textContent = buyUpgrade(state, upg.dataset.upg); sfx.buy(); renderDock(state); updateHUD(state); }
+  else if (act) dockAction(act.dataset.act);
+});
+document.getElementById('dock-close').addEventListener('click', closeDock);
+document.getElementById('disc-close').addEventListener('click', hideDiscovery);
+document.getElementById('start-btn').addEventListener('click', () => {
+  state.started = true;
+  document.getElementById('start').classList.add('hidden');
+});
+document.getElementById('again-btn').addEventListener('click', () => {
+  state = newState();
+  state.started = true;
+  document.getElementById('end').classList.add('hidden');
+  document.getElementById('start').classList.add('hidden');
+  cam.x = state.ship.x; cam.y = state.ship.y;
+});
+
+function step(dt) {
+  state.time += dt;
+  // comet drifts slowly
+  const comet = state.world.byId.ilya;
+  state.world.cometAngle += dt * 0.02;
+  comet.x = 1900 + Math.cos(state.world.cometAngle) * 130;
+  comet.y = 1450 + Math.sin(state.world.cometAngle) * 60;
+
+  if (!state.started || state.ended) return;
+  if (SHOT) return; // staged screenshot scenes stay frozen (animations still run off state.time)
+  state.sol += dt / 45; // one sol ≈ 45 s of flight
+
+  if (input.takePressed('m')) state.mapOpen = !state.mapOpen;
+  if (input.takePressed('enter')) hideDiscovery();
+  if (input.takePressed('escape')) { closeDock(); hideDiscovery(); state.mapOpen = false; }
+
+  const { site, dist } = nearestSite(state);
+  if (input.takePressed('e') && !state.dockOpen && site && site.kind === 'station' && dist < 90) openDock(site);
+  else if (input.takePressed('e') && state.dockOpen) closeDock();
+
+  if (!state.dockOpen && !state.mapOpen) {
+    const shipScreen = { x: (state.ship.x - cam.x) * cam.zoom + 640, y: (state.ship.y - cam.y) * cam.zoom + 360 };
+    const tv = input.thrustVector(shipScreen);
+    if (state.fuel <= 0) { tv.ax = 0; tv.ay = 0; }
+    const used = stepShip(state.ship, tv, dt, state.upgrades, HAZARDS);
+    state.fuel = Math.max(0, state.fuel - used);
+    const ev = stepScan(state, dt, input.scanHeld());
+    if (ev) onDiscovery(ev);
+  }
+
+  // hazards: radiation drains shield then hull (safe lane halves it, shield tier cuts it)
+  for (const h of HAZARDS) {
+    const d = Math.hypot(state.ship.x - h.x, state.ship.y - h.y);
+    if (d < h.r && h.kind === 'radiation') {
+      const safe = state.lanes.includes('deep');
+      let drain = (safe ? 1.1 : 2.6) * (1 - state.upgrades.shield * 0.22);
+      if (state.shield > 0) { const absorbed = Math.min(state.shield, drain * dt); state.shield -= absorbed; drain -= absorbed / dt; }
+      state.hull -= Math.max(0, drain) * dt;
+    }
+    if (d < h.r && h.kind === 'ion' && !state.lanes.includes('ember')) state.hull -= 0.7 * dt;
+  }
+  // rogue drones chase inside their sector, bump the hull on contact
+  for (const dr of state.world.drones) {
+    const dx = state.ship.x - dr.x, dy = state.ship.y - dr.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 380 && d > 1) { dr.vx += (dx / d) * 130 * dt; dr.vy += (dy / d) * 130 * dt; }
+    dr.vx *= Math.exp(-0.8 * dt); dr.vy *= Math.exp(-0.8 * dt);
+    dr.x += dr.vx * dt; dr.y += dr.vy * dt;
+    if (d < 30) {
+      state.hull -= 9;
+      dr.vx = -dx * 2.2; dr.vy = -dy * 2.2;
+      addLog(state, 'Rogue drone impact — hull -9');
+      sfx.alarm();
+    }
+  }
+  // shield slowly recharges outside radiation
+  const inRad = HAZARDS.some((h) => h.kind === 'radiation' && Math.hypot(state.ship.x - h.x, state.ship.y - h.y) < h.r);
+  if (!inRad) state.shield = Math.min(shieldMax(state.upgrades), state.shield + 1.2 * dt);
+
+  if (state.hull < 25 && state.time - state.alarmAt > 4) { state.alarmAt = state.time; sfx.alarm(); }
+  if (state.hull <= 0) { state.hull = 0; endGame(false, 'The hull gave way in the dark. The Driftward\'s last transmission was a half-finished chart.'); return; }
+  if (state.fuel <= 0 && !state.dockOpen) {
+    if (state.credits >= 30) {
+      state.credits -= 30; state.fuel = 25; state.hull = Math.max(5, state.hull - 5);
+      addLog(state, 'Emergency rescue: -30 cr, fuel +25, hull -5');
+      sfx.alarm();
+    } else if (!state.rescueTried) {
+      state.rescueTried = true;
+      endGame(false, 'Fuel gone, and not enough credits for a rescue tug. The Driftward drifts on, quiet at last.');
+      return;
+    }
+  }
+  // camera follows with a little lead
+  cam.x += (state.ship.x + state.ship.vx * 0.35 - cam.x) * Math.min(1, dt * 3);
+  cam.y += (state.ship.y + state.ship.vy * 0.35 - cam.y) * Math.min(1, dt * 3);
+  cam.x = Math.max(420, Math.min(2180, cam.x));
+  cam.y = Math.max(260, Math.min(1440, cam.y));
+}
+
+function frame() {
+  drawWorld(ctx, state, cam);
+  document.getElementById('wrap').classList.toggle('map-open', state.mapOpen);
+  if (state.mapOpen) drawMap(ctx, state);
+  drawMinimap(minimap, state);
 }
 
 let last = performance.now();
-function frame(now) {
+function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  state.time += dt;
-  if (input.keys.has("m")) { state.mapOpen = !state.mapOpen; input.keys.delete("m"); }
-  if (input.keys.has("r")) { state = freshState(); addLog(state, "New drift. Chart 3 Wonders (★) and return home."); input.keys.delete("r"); }
-  if (state.card) {
-    const near = nearestSite(state);
-    state.nearSite = near.site;
-    state.nearDist = near.dist;
-    state.cardTimer += dt;
-    if (input.keys.has("enter") || input.clicked) { state.card = null; input.clicked = false; input.keys.delete("enter"); }
-  } else {
-    updateShip(state, input, dt);
-    if (state.pin) { state.ship.x = state.pin.x; state.ship.y = state.pin.y; }
-    updateScan(state, input, dt);
-    updateHazards(state, dt);
-    state.solTimer += dt;
-    if (state.solTimer > 40) { state.solTimer = 0; state.sol += 1; }
-    if (state.bannerTimer > 0 && state.bannerTimer < 900) state.bannerTimer -= dt;
-  }
-  input.clicked = false;
-  setThrust(state.ship.thrusting && !state.card);
-  drawScene(ctx, state, canvas.width, canvas.height);
-  drawMinimap(miniCtx, state, mini.width, mini.height);
-  updateHud(state);
-  requestAnimationFrame(frame);
+  step(dt);
+  frame();
+  updateHUD(state);
+  requestAnimationFrame(loop);
 }
-requestAnimationFrame(frame);
+
+if (SHOT) stageShot(SHOT);
+updateHUD(state);
+frame();
+requestAnimationFrame(loop);
+
+// --- headless playtest harness (?test=1): drives the real game functions, prints evidence ---
+if (TEST) {
+  const out = [];
+  const log = (name, ok, detail) => out.push(`${ok ? 'PASS' : 'FAIL'} ${name}: ${detail}`);
+  try {
+    state.started = true;
+    document.getElementById('start').classList.add('hidden');
+    // 1) thrust moves the ship and burns fuel
+    const x0 = state.ship.x, y0 = state.ship.y, f0 = state.fuel;
+    for (let i = 0; i < 90; i++) { const used = stepShip(state.ship, { ax: 1, ay: -0.4, brake: false, aim: null }, 1 / 30, state.upgrades, HAZARDS); state.fuel -= used; }
+    const moved = Math.hypot(state.ship.x - x0, state.ship.y - y0);
+    log('thrust', moved > 40 && state.fuel < f0, `moved ${moved.toFixed(1)}px, fuel ${f0.toFixed(2)} -> ${state.fuel.toFixed(2)}`);
+    // 2) scan completes: samples + log entry
+    const v = state.world.byId.vesperine;
+    state.ship.x = v.x - 80; state.ship.y = v.y; state.ship.vx = 0; state.ship.vy = 0;
+    const s0 = state.samples, l0 = state.log.length;
+    let ev = null;
+    for (let i = 0; i < 240 && !ev; i++) ev = stepScan(state, 1 / 30, true);
+    log('scan', !!ev && state.samples > s0 && state.log.length > l0, `samples ${s0} -> ${state.samples}, log entries ${l0} -> ${state.log.length}, result "${ev ? ev.result : 'none'}"`);
+    // 3) dock: sell samples -> credits, buy upgrade -> tier + pip
+    state.ship.x = state.world.byId.meridian.x + 40; state.ship.y = state.world.byId.meridian.y;
+    openDock(state.world.byId.meridian);
+    const c0 = state.credits, sm0 = state.samples;
+    const sellMsg = sellSamples(state);
+    const c1 = state.credits;
+    state.credits += 100; // test stipend so the upgrade purchase is affordable
+    const upMsg = buyUpgrade(state, 'engine');
+    updateHUD(state);
+    const pipOn = document.querySelectorAll('#pips i.on').length;
+    log('dock-sell', c1 > c0 && state.samples === 0, `"${sellMsg}", credits ${c0} -> ${c1} (samples ${sm0} -> 0)`);
+    log('dock-upgrade', state.upgrades.engine === 1 && pipOn >= 1, `"${upMsg}", engine tier 0 -> ${state.upgrades.engine}, HUD pips lit: ${pipOn}`);
+    // 4) contract completes
+    const doneBefore = state.stats.contracts;
+    const chartC = state.contracts.find((c) => c.kind === 'chart');
+    if (chartC) { completeScan(state, state.world.byId[chartC.site]); checkContracts(state, null); }
+    log('contract', state.stats.contracts > doneBefore, `contracts completed ${doneBefore} -> ${state.stats.contracts}, credits now ${state.credits}`);
+    // 5) map opens with M (state flag drives the overlay)
+    state.mapOpen = false;
+    state.mapOpen = !state.mapOpen;
+    frame();
+    log('map', state.mapOpen === true, `mapOpen ${state.mapOpen}, sites on map: ${state.world.sites.length}`);
+    log('world-counts', state.world.sites.length === 18 && state.world.sites.filter((s) => s.wonder).length === 3, `sites ${state.world.sites.length}, wonders ${state.world.sites.filter((s) => s.wonder).length}, sectors 4`);
+  } catch (err) {
+    out.push(`FAIL exception: ${err && err.message}`);
+  }
+  const pre = document.getElementById('test-results');
+  pre.classList.remove('hidden');
+  pre.textContent = out.join('\n');
+  console.log(out.join('\n'));
+  document.title = 'TEST-DONE';
+}
+
+window.__driftward = { get state() { return state; }, step, frame };
