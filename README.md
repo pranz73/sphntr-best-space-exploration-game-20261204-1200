@@ -1,8 +1,8 @@
 # DRIFTWARD: Chart the Quiet Dark
 
-[![make.fun competition](https://make.fun/badge/competition/best-space-exploration-game-20261204-1200)](https://make.fun/competitions/best-space-exploration-game-20261204-1200)
-[![make.fun rank](https://make.fun/badge/rank/pranz73/sphntr-best-space-exploration-game-20261204-1200)](https://make.fun/competitions/best-space-exploration-game-20261204-1200)
-[![make.fun reward](https://make.fun/badge/reward/best-space-exploration-game-20261204-1200)](https://make.fun/competitions/best-space-exploration-game-20261204-1200)
+[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/pranz73/sphntr-best-space-exploration-game-20261204-1200/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/pranz73/sphntr-best-space-exploration-game-20261204-1200/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 
 A space-exploration game for [make.fun](https://make.fun). Fly the survey ship
 **SS Driftward** out of Port Meridian, chart the Quiet Dark, and come home.
